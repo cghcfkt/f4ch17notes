@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>強酸與弱酸模擬器與評估系統</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #ecf0f1;
+            --accent: #3498db;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --text: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text);
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f7f6;
+        }
+        h1 { color: var(--primary); text-align: center; border-bottom: 3px solid var(--accent); padding-bottom: 10px; }
+        h2 { color: var(--accent); border-left: 4px solid var(--accent); padding-left: 10px; margin-top: 30px; }
+        .card { background: #fff; padding: 25px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); margin-bottom: 25px; }
+        
+        /* 知識區塊表格 */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: var(--secondary); color: var(--primary); font-weight: bold; }
+        .highlight-strong { color: var(--danger); font-weight: bold; }
+        .highlight-weak { color: #d35400; font-weight: bold; }
+
+        /* 專業模擬器樣式 - 高兼容性修正版 */
+        .simulator-container { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+        .dashboard { flex: 1; min-width: 250px; background: #2c3e50; color: white; padding: 20px; border-radius: 10px; font-family: monospace; font-size: 1.1em; }
+        .dashboard span { color: #f1c40f; font-weight: bold; }
+        .beaker-wrapper { flex: 1; display: flex; justify-content: center; padding: 20px 0; }
+        
+        .beaker {
+            width: 280px; height: 320px;
+            border: 5px solid rgba(255, 255, 255, 0.5);
+            border-bottom: 8px solid rgba(255, 255, 255, 0.7);
+            border-radius: 0 0 30px 30px;
+            position: relative; /* 確保粒子以此為基準點 */
+            background: linear-gradient(to bottom, #f4f7f6 25%, #bbdefb 25%);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1), 0 10px 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+            /* 已移除會干擾部分瀏覽器絕對定位的 Flexbox 設定 */
+        }
+        .beaker::before {
+            content: ''; position: absolute; top: 25%; left: 0; right: 0; height: 4px;
+            background: rgba(255,255,255,0.6); z-index: 2;
+        }
+        .beaker-scale {
+            position: absolute; left: 10px; top: 35%;
+            color: rgba(0,0,0,0.4); font-size: 12px; line-height: 45px; z-index: 2; font-weight: bold;
+        }
+
+        .particle {
+            position: absolute; display: flex; justify-content: center; align-items: center;
+            font-size: 12px; font-weight: bold; box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            animation: float 4s infinite ease-in-out alternate; z-index: 1;
+        }
+        .ion-h { width: 32px; height: 32px; border-radius: 50%; background: #ff5252; color: white; }
+        .ion-anion { width: 38px; height: 38px; border-radius: 50%; background: #4caf50; color: white; }
+        .molecule { width: 70px; height: 35px; border-radius: 20px; background: #ffca28; color: #333; }
+        
+        @keyframes float {
+            0% { transform: translateY(0px) translateX(0px); }
+            100% { transform: translateY(-15px) translateX(10px); }
+        }
+        
+        .btn-group { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+        .btn {
+            background-color: var(--accent); color: white; border: none; padding: 12px 24px;
+            border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.2s;
+        }
+        .btn:hover { background-color: #2980b9; transform: translateY(-2px); }
+        .btn-weak { background-color: #e67e22; }
+        .btn-weak:hover { background-color: #d35400; }
+        .btn-clear { background-color: #95a5a6; }
+        .btn-clear:hover { background-color: #7f8c8d; }
+        
+        /* 測驗樣式 */
+        .question { margin-bottom: 25px; }
+        .options label { display: block; margin: 10px 0; padding: 10px; background: var(--secondary); border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .options label:hover { background: #dce4e8; }
+        .explanation { display: none; margin-top: 10px; padding: 15px; border-left: 5px solid var(--accent); background-color: #e8f4f8; }
+        #loading { display: none; color: var(--accent); font-weight: bold; margin-top: 15px; text-align: center; }
+        .input-group input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <h1>🧪 化學教室：強酸與弱酸</h1>
+
+    <div class="card">
+        <h2>📖 核心化學知識與常見例子</h2>
+        <p>酸的「強度」取決於其在水中的<strong>電離程度</strong>。強酸在水中幾乎完全解離成離子，而弱酸在水中僅有極少部分發生解離，大部分仍以分子狀態存在。</p>
+        
+        <table>
+            <tr>
+                <th>類別</th>
+                <th>特性描述</th>
+                <th>常見例子 (化學式)</th>
+                <th>電離方程式 (以 0.1M 溶液為例)</th>
+            </tr>
+            <tr>
+                <td class="highlight-strong">強酸 (Strong Acid)</td>
+                <td>在水中 <strong>100% 完全電離</strong>。<br>溶液中極少或沒有未電離的酸分子。</td>
+                <td>
+                    • 氫氯酸 (HCl)<br>
+                    • 硫酸 (H₂SO₄)<br>
+                    • 硝酸 (HNO₃)
+                </td>
+                <td>HCl(aq) <strong>→</strong> H⁺(aq) + Cl⁻(aq)<br><small>*(使用單向箭嘴)*</small></td>
+            </tr>
+            <tr>
+                <td class="highlight-weak">弱酸 (Weak Acid)</td>
+                <td>在水中 <strong>部分電離</strong> (通常 < 5%)。<br>溶液中大部分為未電離分子。</td>
+                <td>
+                    • 乙酸/醋酸 (CH₃COOH)<br>
+                    • 碳酸 (H₂CO₃)<br>
+                    • 亞硫酸 (H₂SO₃)<br>
+                    • 氫氟酸 (HF)
+                </td>
+                <td>CH₃COOH(aq) <strong>⇌</strong> CH₃COO⁻(aq) + H⁺(aq)<br><small>*(使用可逆箭嘴)*</small></td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>🔬 溶液電離微觀模擬器</h2>
+        <p>請選擇加入燒杯的酸，觀察數據面板的變化以及燒杯內微觀粒子（離子與分子）的分佈比例。</p>
+        
+        <div class="btn-group">
+            <button type="button" class="btn" onclick="simulate('strong')">滴入強酸 (0.1M HCl)</button>
+            <button type="button" class="btn btn-weak" onclick="simulate('weak')">滴入弱酸 (0.1M CH₃COOH)</button>
+            <button type="button" class="btn btn-clear" onclick="simulate('clear')">清洗燒杯 (純水)</button>
+        </div>
+        
+        <div class="simulator-container">
+            <div class="dashboard" id="dashboard">
+                <div style="text-align: center; border-bottom: 1px solid #7f8c8d; padding-bottom: 10px; margin-bottom: 15px;">儀器數據面板</div>
+                溶液狀態: <span id="dash-status">載入中...</span><br><br>
+                濃度: <span id="dash-conc">-</span><br><br>
+                估算 pH 值: <span id="dash-ph">-</span><br><br>
+                電離程度: <span id="dash-ion">-</span><br><br>
+                反應式:<br>
+                <div id="dash-eq" style="color: #2ecc71; margin-top: 10px; font-size: 0.9em; min-height: 40px;">-</div>
+            </div>
+            
+            <div class="beaker-wrapper">
+                <div class="beaker" id="beaker">
+                    <div class="beaker-scale">250ml<br>200ml<br>150ml<br>100ml</div>
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" id="quiz-container">
+        <h2>📝 觀念測驗與評估</h2>
+        <p>請回答以下 5 條問題，提交後會即時顯示分數與題解，並將成績發送給老師。</p>
+        
+        <form id="quizForm">
+            <div class="input-group" style="margin-bottom: 25px; display: flex; gap: 15px;">
+                <label>學生姓名：<input type="text" id="studentName" required placeholder="例如：陳大文"></label>
+                <label>班別：<input type="text" id="studentClass" required style="width: 100px;" placeholder="例如：4A"></label>
+            </div>
+
+            <div class="question">
+                <p><strong>1. 下列哪一組酸全部都屬於「強酸」？</strong></p>
+                <div class="options">
+                    <label><input type="radio" name="q1" value="A" required> (A) 氫氯酸 (HCl)、碳酸 (H₂CO₃)、硫酸 (H₂SO₄)</label>
+                    <label><input type="radio" name="q1" value="B"> (B) 硝酸 (HNO₃)、氫氯酸 (HCl)、硫酸 (H₂SO₄)</label>
+                    <label><input type="radio" name="q1" value="C"> (C) 乙酸 (CH₃COOH)、硝酸 (HNO₃)、氫氟酸 (HF)</label>
+                    <label><input type="radio" name="q1" value="D"> (D) 硫酸 (H₂SO₄)、亞硫酸 (H₂SO₃)、氫氯酸 (HCl)</label>
+                </div>
+                <div class="explanation" id="exp-q1"><strong>正確答案：(B)。</strong> 解析：常見的三大強酸為鹽酸、硫酸和硝酸。選項 A、C、D 中分別含有弱酸（碳酸、乙酸/氫氟酸、亞硫酸）。</div>
+            </div>
+
+            <div class="question">
+                <p><strong>2. 將 0.1M 的氫氯酸 (HCl) 和 0.1M 的乙酸 (CH₃COOH) 分別放入兩個燒杯中，關於微觀粒子的描述，下列何者正確？</strong></p>
+                <div class="options">
+                    <label><input type="radio" name="q2" value="A" required> (A) 氫氯酸燒杯中存在大量未解離的 HCl 分子</label>
+                    <label><input type="radio" name="q2" value="B"> (B) 乙酸燒杯中只有 CH₃COO⁻ 和 H⁺ 離子，沒有分子</label>
+                    <label><input type="radio" name="q2" value="C"> (C) 氫氯酸燒杯中幾乎沒有未解離的分子，全是離子</label>
+                    <label><input type="radio" name="q2" value="D"> (D) 兩杯中的 H⁺ 離子數量完全一樣</label>
+                </div>
+                <div class="explanation" id="exp-q2"><strong>正確答案：(C)。</strong> 解析：氫氯酸是強酸，100% 解離為 H⁺ 和 Cl⁻，因此幾乎沒有分子。乙酸是弱酸，大部分以分子狀態存在，H⁺ 數量遠少於鹽酸。</div>
+            </div>
+
+            <div class="question">
+                <p><strong>3. 在相同摩爾濃度（0.1 M）的情況下，比較強酸與弱酸的導電性：</strong></p>
+                <div class="options">
+                    <label><input type="radio" name="q3" value="A" required> (A) 兩者完全不導電</label>
+                    <label><input type="radio" name="q3" value="B"> (B) 弱酸導電性較強</label>
+                    <label><input type="radio" name="q3" value="C"> (C) 兩者導電性一樣強</label>
+                    <label><input type="radio" name="q3" value="D"> (D) 強酸導電性較強</label>
+                </div>
+                <div class="explanation" id="exp-q3"><strong>正確答案：(D)。</strong> 解析：溶液的導電性取決於可自由移動離子的濃度。強酸完全電離產生大量離子，故導電性明顯強於僅部分電離的弱酸。</div>
+            </div>
+
+            <div class="question">
+                <p><strong>4. 關於弱酸在水中的電離方程式，應使用下列哪一種箭嘴符號？</strong></p>
+                <div class="options">
+                    <label><input type="radio" name="q4" value="A" required> (A) 單向箭嘴 (→)</label>
+                    <label><input type="radio" name="q4" value="B"> (B) 可逆箭嘴 (⇌)</label>
+                    <label><input type="radio" name="q4" value="C"> (C) 等號 (=)</label>
+                    <label><input type="radio" name="q4" value="D"> (D) 雙向單箭嘴 (↔)</label>
+                </div>
+                <div class="explanation" id="exp-q4"><strong>正確答案：(B)。</strong> 解析：弱酸的電離是不完全的，未解離的分子與離子之間會達成動態平衡（Dynamic Equilibrium），因此必須使用可逆箭嘴 (⇌)。</div>
+            </div>
+
+            <div class="question">
+                <p><strong>5. 相同濃度 (0.1M) 的硝酸 (HNO₃) 和碳酸 (H₂CO₃)，哪一個的 pH 值較低（酸性較強）？</strong></p>
+                <div class="options">
+                    <label><input type="radio" name="q5" value="A" required> (A) 硝酸較低</label>
+                    <label><input type="radio" name="q5" value="B"> (B) 碳酸較低</label>
+                    <label><input type="radio" name="q5" value="C"> (C) 兩者 pH 值相同</label>
+                    <label><input type="radio" name="q5" value="D"> (D) 無法比較</label>
+                </div>
+                <div class="explanation" id="exp-q5"><strong>正確答案：(A)。</strong> 解析：pH 值越低代表氫離子 (H⁺) 濃度越高。硝酸是強酸，100% 解離；碳酸是弱酸，解離極少。因此硝酸釋放的 H⁺ 多，pH 值較低。</div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button type="button" class="btn" style="width: 200px; font-size: 1.2em;" onclick="submitQuiz(event)">提交測驗</button>
+            </div>
+            <div id="loading">正在批改並加密發送成績報告至 fkt@cghc.edu.hk，請稍候...</div>
+        </form>
+        
+        <div id="result-screen" class="card" style="margin-top: 20px; border: 2px solid var(--success); display: none;">
+            <h2 id="score-display" style="text-align: center; color: var(--success); margin-top: 0;"></h2>
+            <p style="text-align: center;">題解已在上方各題目下方展開，請仔細核對。</p>
+            <p style="text-align: center; font-weight: bold; color: var(--primary);">✅ 系統已將成績報告透過 Web3Forms 傳送至科主任信箱 (fkt@cghc.edu.hk)。</p>
+        </div>
+    </div>
+
+    <script>
+        // --- 專業模擬器邏輯 (高兼容性版) ---
+        
+        // 輔助函數：建立粒子元素
+        function createParticle(className, text) {
+            var el = document.createElement('div');
+            el.className = 'particle ' + className;
+            el.innerHTML = text;
+            // 隨機分佈在液面下方 (35% 到 85% 高度，10% 到 70% 寬度)
+            el.style.top = Math.floor(Math.random() * 50 + 35) + '%';
+            el.style.left = Math.floor(Math.random() * 60 + 10) + '%';
+            el.style.animationDelay = (Math.random() * 2) + 's';
+            return el;
+        }
+
+        function simulate(type) {
+            var beaker = document.getElementById('beaker');
+            
+            // 清空舊粒子，但保留刻度
+            var particles = beaker.querySelectorAll('.particle');
+            for (var i = 0; i < particles.length; i++) {
+                beaker.removeChild(particles[i]);
+            }
+            
+            var dashStatus = document.getElementById('dash-status');
+            var dashConc = document.getElementById('dash-conc');
+            var dashPh = document.getElementById('dash-ph');
+            var dashIon = document.getElementById('dash-ion');
+            var dashEq = document.getElementById('dash-eq');
+
+            if (type === 'strong') {
+                dashStatus.innerHTML = '強酸 (HCl 水溶液)';
+                dashStatus.style.color = '#ff5252';
+                dashConc.innerHTML = '0.1 M';
+                dashPh.innerHTML = '1.0';
+                dashIon.innerHTML = '~100% (完全解離)';
+                dashEq.innerHTML = 'HCl(aq) → H⁺(aq) + Cl⁻(aq)';
+                
+                // 10對離子，0分子
+                for(var j=0; j<10; j++){
+                    beaker.appendChild(createParticle('ion-h', 'H⁺'));
+                    beaker.appendChild(createParticle('ion-anion', 'Cl⁻'));
+                }
+            } else if (type === 'weak') {
+                dashStatus.innerHTML = '弱酸 (CH₃COOH 水溶液)';
+                dashStatus.style.color = '#ffca28';
+                dashConc.innerHTML = '0.1 M';
+                dashPh.innerHTML = '2.9';
+                dashIon.innerHTML = '~1.3% (部分解離)';
+                dashEq.innerHTML = 'CH₃COOH(aq) ⇌ CH₃COO⁻(aq) + H⁺(aq)';
+                
+                // 14個分子，1對離子
+                for(var k=0; k<14; k++){
+                    beaker.appendChild(createParticle('molecule', 'CH₃COOH'));
+                }
+                beaker.appendChild(createParticle('ion-h', 'H⁺'));
+                beaker.appendChild(createParticle('ion-anion', 'Ac⁻'));
+            } else {
+                dashStatus.innerHTML = '純水 (H₂O)';
+                dashStatus.style.color = '#3498db';
+                dashConc.innerHTML = '0.0 M';
+                dashPh.innerHTML = '7.0';
+                dashIon.innerHTML = '-';
+                dashEq.innerHTML = 'H₂O(l) ⇌ H⁺(aq) + OH⁻(aq)<br><small>(自身微弱電離)</small>';
+            }
+        }
+
+        // 頁面載入時自動初始化模擬器狀態
+        window.onload = function() {
+            simulate('clear');
+        };
+
+        // --- 測驗與 Web3Forms 邏輯 ---
+        var answers = { q1: 'B', q2: 'C', q3: 'D', q4: 'B', q5: 'A' };
+
+        async function submitQuiz(event) {
+            var form = document.getElementById('quizForm');
+            if(!form.checkValidity()) {
+                alert("請填寫姓名、班別並完成所有選擇題後再提交！");
+                return;
+            }
+
+            var btn = event ? event.target : document.querySelector('button[onclick^="submitQuiz"]');
+            var loading = document.getElementById('loading');
+            
+            if(btn) btn.style.display = 'none';
+            loading.style.display = 'block';
+
+            var score = 0;
+            var reportDetails = "";
+            
+            for (var i = 1; i <= 5; i++) {
+                var qName = 'q' + i;
+                var selectedRadio = document.querySelector('input[name="' + qName + '"]:checked');
+                var selected = selectedRadio ? selectedRadio.value : "";
+                var expDiv = document.getElementById('exp-q' + i);
+                
+                expDiv.style.display = 'block'; 
+                
+                if (selected === answers[qName]) {
+                    score += 20;
+                    reportDetails += "第 " + i + " 題: 答對 (" + selected + ")\n";
+                } else {
+                    reportDetails += "第 " + i + " 題: 答錯 (學生選擇 " + selected + "，正確答案為 " + answers[qName] + ")\n";
+                }
+            }
+
+            var studentName = document.getElementById('studentName').value;
+            var studentClass = document.getElementById('studentClass').value;
+            
+            document.getElementById('result-screen').style.display = 'block';
+            document.getElementById('score-display').innerHTML = "你的得分：" + score + " / 100 分";
+
+            var accessKey = "792f188a-addf-4c3f-87ef-31427e954439"; 
+            
+            var emailBody = "=================================\n" +
+                            "化學科【強酸與弱酸】互動測驗成績報告\n" +
+                            "=================================\n" +
+                            "學生姓名：" + studentName + "\n" +
+                            "班別：" + studentClass + "\n" +
+                            "測驗總分：" + score + " / 100\n\n" +
+                            "【各題作答詳情】\n" + reportDetails + "\n" +
+                            "*此郵件由化學教學系統自動發出*";
+
+            try {
+                var response = await fetch('https://api.web3forms.com/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        access_key: accessKey,
+                        subject: "[化學測驗系統] " + studentClass + " " + studentName + " 成績單 - 得分: " + score,
+                        message: emailBody
+                    })
+                });
+                
+                if(response.ok) {
+                    loading.innerHTML = "成績已成功加密並發送給科主任！";
+                    loading.style.color = "var(--success)";
+                } else {
+                    throw new Error("API 回應錯誤");
+                }
+            } catch (error) {
+                console.error("電郵發送失敗:", error);
+                loading.innerHTML = "成績結算完成，但網絡異常導致成績未能上傳。請截圖此畫面交給老師。";
+                loading.style.color = "var(--danger)";
+                if(btn) btn.style.display = 'inline-block';
+            }
+        }
+    </script>
+</body>
+</html>
